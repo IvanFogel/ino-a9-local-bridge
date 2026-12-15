@@ -51,23 +51,26 @@ ha apps rebuild local_ino_a9_bridge
 
 ## Private configuration
 
-Copy `config.example.json` outside the repository and fill in the values
-recovered during an authorized pairing capture. Never commit the completed
-file. Restrict it to the service account:
+Check the [setup prerequisites](provisioning.md#what-you-need) first. Both
+the app and the standalone bridge require a private `bootstrap_prefix` for the
+matching SDK build. There is no built-in default. Keep all three private
+fields out of source control and public issues.
+
+For the standalone bridge, copy `config.example.json` outside the repository
+and restrict it to the service account.
 
 ```bash
 install -m 600 config.example.json /private/path/camera.json
 ```
 
-The three private fields are:
+Replace all three placeholders in the private copy.
 
-- `bootstrap_prefix`: control-plane prefix from the matching SDK build;
-- `user`: LAN-authorized user identifier stored by the camera;
-- `lan_password`: stable local-salt credential sent in `LanAuth.Req`.
+- `bootstrap_prefix` is the SDK value described above.
+- `user` is the LAN-authorized user identifier stored by the camera.
+- `lan_password` is the camera's local credential.
 
 Add another object to `cameras` for each additional camera. Each camera needs a
-unique `name` and address. Do not put Wi-Fi credentials in this file; the bridge
-does not need them.
+unique `name` and address. Keep Wi-Fi credentials out of this file.
 
 ## Run directly
 
@@ -75,8 +78,21 @@ does not need them.
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+wificam-bridge --check-config --config /private/path/camera.json
 wificam-bridge --config /private/path/camera.json
 ```
+
+The first bridge command checks all camera entries locally and exits before
+starting any workers or opening the HTTP listener. It catches missing fields,
+unchanged credential placeholders and duplicate camera names. A passing
+check leaves authentication, reachability and media compatibility untested.
+
+The live client expects MJPEG over PPRPC/TCP. If video times out and the
+last recognized video format was H.264, H.265 or MPEG, the error names that
+format. The H.264 in the RTSP output comes from FFmpeg transcoding MJPEG.
+The client has no UDP/KCP transport. If a device already provides a documented
+local RTSP stream, [Home Assistant's Generic Camera](https://www.home-assistant.io/integrations/generic/)
+can use that URL directly.
 
 The sample binds only to loopback. Set `listen_host` to `0.0.0.0` when a
 trusted LAN client or Home Assistant must reach it.

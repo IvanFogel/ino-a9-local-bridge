@@ -95,14 +95,14 @@ def test_parse_config_rejects_duplicate_camera_names() -> None:
             {
                 "name": "same",
                 "host": "192.0.2.10",
-                "bootstrap_prefix": "LLM_",
+                "bootstrap_prefix": "test-sdk-prefix",
                 "user": "user",
                 "lan_password": "password",
             },
             {
                 "name": "same",
                 "host": "192.0.2.11",
-                "bootstrap_prefix": "LLM_",
+                "bootstrap_prefix": "test-sdk-prefix",
                 "user": "user",
                 "lan_password": "password",
             },
@@ -121,6 +121,41 @@ def test_bridge_parser_accepts_supervisor_log_level() -> None:
     args = build_parser().parse_args(["--config", "config.json", "--log-level", "warning"])
 
     assert args.log_level == "warning"
+
+
+def test_check_config_validates_offline_without_exposing_credentials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def unexpected_start(*args, **kwargs):
+        pytest.fail("offline checks must not create workers or an HTTP server")
+
+    monkeypatch.setattr(bridge, "CameraWorker", unexpected_start)
+    monkeypatch.setattr(bridge, "BridgeHTTPServer", unexpected_start)
+    config = tmp_path / "cameras.json"
+    camera = {
+        "name": "front",
+        "host": "192.0.2.10",
+        "bootstrap_prefix": "test-sdk-prefix",
+        "user": "test-user",
+        "lan_password": "test-password",
+    }
+    config.write_text(json.dumps({"cameras": [camera]}), encoding="utf-8")
+
+    assert bridge.main(["--config", str(config), "--check-config"]) == 0
+    result = capsys.readouterr()
+    assert "1 camera" in result.out
+    assert "test-" not in result.out + result.err
+
+
+def test_check_config_explains_unchanged_example(capsys: pytest.CaptureFixture[str]) -> None:
+    example = Path(__file__).parents[2] / "config.example.json"
+    with pytest.raises(SystemExit) as exc:
+        bridge.main(["--config", str(example), "--check-config"])
+
+    assert exc.value.code == 2
+    error = capsys.readouterr().err
+    assert "bootstrap_prefix" in error and "matching SDK" in error
+    assert "replace-with-private-value" not in error
 
 
 def test_bridge_server_exposes_authenticated_control_api_without_affecting_media_paths(

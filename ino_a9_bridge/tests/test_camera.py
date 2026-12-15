@@ -171,6 +171,44 @@ def test_camera_client_default_timeout_keeps_video_recovery_short() -> None:
     assert client.frame_timeout == DEFAULT_FRAME_TIMEOUT_SECONDS
 
 
+@pytest.mark.parametrize(
+    ("media_format", "codec"), [(1, "H.264"), (2, "H.265"), (3, "MPEG"), (4, None)]
+)
+def test_video_timeout_identifies_unsupported_input_after_audio(
+    monkeypatch, media_format, codec
+) -> None:
+    client = CameraClient(
+        "camera.invalid",
+        CameraCredentials(b"prefix", "user", "password"),
+        frame_timeout=0.2,
+    )
+    client._socket = object()  # type: ignore[assignment]
+    client._session_prefix = b"x" * 32
+    header = FixedHeader(6, 10, 0, False, 0)
+    video = AVPacket(header, True, media_format, 3, 0, 1, 0, 0, b"private-video")
+    audio = AVPacket(header, False, G711_ALAW_FORMAT, 0, 0, 2, 0, 0, b"audio")
+    arrivals = iter([(0.1, [video]), (0.21, [audio])])
+    clock = 0.0
+
+    def receive(_deadline):
+        nonlocal clock
+        clock, packets = next(arrivals)
+        return packets
+
+    monkeypatch.setattr("wificam_bridge.camera.time.monotonic", lambda: clock)
+    monkeypatch.setattr(client, "_receive", receive)
+    with pytest.raises(TimeoutError, match="no complete frame") as error:
+        next(client.frames())
+
+    assert clock == 0.21
+    message = str(error.value)
+    assert "private-video" not in message
+    if codec is None:
+        assert "requires MJPEG" not in message
+    else:
+        assert codec in message and "requires MJPEG" in message
+
+
 def test_camera_client_sends_av_ack_heartbeat(monkeypatch) -> None:
     client = CameraClient(
         "camera.invalid",

@@ -1,18 +1,36 @@
 # INO A9 local video bridge research
 
+> [!IMPORTANT]
+> **This project is no longer actively maintained.** The original test
+> cameras have been retired. Software fixes and documentation updates are
+> possible on a best-effort basis. I can no longer test changes on hardware.
+
 Local-only research and bridge tooling for the inexpensive Wi-Fi camera marked
 `INO-A9-V2.8` and sold for use with the Linklemo Android app.
 
-The immediate goal is to expose the camera to Home Assistant without allowing
-the camera to reach the Internet. This model speaks XC Things' proprietary
-PPRPC protocol on TCP port `20190`; it is **not** the older Naxclow/V720 model
-that speaks its unrelated protocol on port `6123`.
+The bridge exposes the camera to Home Assistant without giving it Internet
+access. The LAN client, HTTP MJPEG/G.711 bridge and audio-capable RTSP
+output were tested on three cameras provisioned without a Linklemo account.
 
-> [!NOTE]
-> The direct LAN client, HTTP MJPEG/G.711 bridge, and audio-capable RTSP path are
-> live-tested on the physical cameras. Three units have been provisioned locally
-> without a Linklemo account; each still requires a one-time, isolated setup
-> process.
+## Before you start
+
+The [one-time setup](docs/provisioning.md#what-you-need) used an isolated
+Android environment. The bridge runs independently afterward. You need a
+private `bootstrap_prefix` for the matching SDK build in addition to the
+camera's LAN credentials. The project provides no default or supported way
+to obtain that value. Check this prerequisite before installing the app.
+
+| Device | Compatibility |
+| --- | --- |
+| `INO-A9-V2.8` (Linklemo) | Tested with PPRPC over TCP `20190`, MJPEG video and G.711 A-law audio. |
+| [Linklemo HWA9](https://github.com/IvanFogel/ino-a9-local-bridge/issues/6) | Unverified on `INNO-IPC-48N-V2.5`, firmware `3.00.21` build `01_251030`. Offline app playback alone cannot establish bridge compatibility. |
+| [TTLock K3D](https://github.com/IvanFogel/ino-a9-local-bridge/issues/5) | The reported UDP/KCP transport and H.264 camera input are unsupported. The bridge produces H.264 for RTSP by transcoding MJPEG. |
+| Naxclow/V720 | Uses a [different protocol](#similar-looking-cameras) on port `6123`. |
+
+For compatibility reports, include the model, board revision, firmware build,
+live video codec if known, and whether a fresh offline view works on the camera
+access point or the home LAN. Keep identifiers, credentials, configurations,
+captures and recordings private.
 
 ## AI-assisted development
 
@@ -126,9 +144,12 @@ Inspect a PPRPC packet supplied as hexadecimal:
 wificam-pprpc decode 680881020003000100
 ```
 
-Run the bridge with a private configuration copied from `config.example.json`:
+Copy `config.example.json` to a private location and replace all placeholders.
+Check the file offline before starting the bridge. The check validates the
+configuration structure only. Authentication and playback require a camera.
 
 ```bash
+wificam-bridge --check-config --config /private/path/camera.json
 wificam-bridge --config /private/path/camera.json
 ```
 

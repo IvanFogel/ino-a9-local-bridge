@@ -72,9 +72,9 @@ def parse_config(raw: object) -> BridgeSettings:
             raise ValueError(f"duplicate camera name {name!r}")
         names.add(name)
         credentials = CameraCredentials(
-            bootstrap_prefix=_required_string(value, "bootstrap_prefix").encode("utf-8"),
-            user=_required_string(value, "user"),
-            lan_password=_required_string(value, "lan_password"),
+            bootstrap_prefix=_private_value(value, "bootstrap_prefix").encode("utf-8"),
+            user=_private_value(value, "user"),
+            lan_password=_private_value(value, "lan_password"),
         )
         cameras.append(
             CameraSettings(
@@ -420,6 +420,19 @@ def _required_string(value: dict[str, Any], key: str) -> str:
     return result
 
 
+def _private_value(camera: dict[str, Any], key: str) -> str:
+    """Reject blank fields and the published examples without changing real values."""
+    value = camera.get(key)
+    if not isinstance(value, str) or value.strip() in {
+        "",
+        "replace-with-private-value",
+        "replace-this-private-value",
+    }:
+        source = "the matching SDK build" if key == "bootstrap_prefix" else "this camera"
+        raise ValueError(f"camera config field {key!r} requires a private value for {source}")
+    return value
+
+
 def _port(value: object, label: str) -> int:
     if not isinstance(value, int) or not (1 <= value <= 65535):
         raise ValueError(f"{label} must be an integer from 1 to 65535")
@@ -429,6 +442,11 @@ def _port(value: object, label: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Expose INO-A9 cameras as local MJPEG")
     parser.add_argument("--config", required=True, help="private bridge JSON configuration")
+    parser.add_argument(
+        "--check-config",
+        action="store_true",
+        help="validate the configuration offline and exit without starting the bridge",
+    )
     parser.add_argument("--control-token", help="private API bearer token file")
     parser.add_argument("--control-state", help="non-secret persistent control state file")
     parser.add_argument(
@@ -442,12 +460,26 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if (args.control_token is None) != (args.control_state is None):
+        parser.error("--control-token and --control-state must be used together")
+    try:
+        settings = load_config(args.config)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    if args.check_config:
+        count = len(settings.cameras)
+        print(
+            f"Configuration valid for {count} camera{'s' if count != 1 else ''}. "
+            "Offline check only. Authentication and playback remain untested."
+        )
+        return 0
+
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else args.log_level.upper(),
         format="%(asctime)s %(levelname)s %(message)s",
     )
-    settings = load_config(args.config)
     stop_event = threading.Event()
     states = {camera.name: CameraState() for camera in settings.cameras}
     workers = [
@@ -457,8 +489,6 @@ def main(argv: list[str] | None = None) -> int:
     for worker in workers:
         worker.start()
     control_state = None
-    if (args.control_token is None) != (args.control_state is None):
-        parser.error("--control-token and --control-state must be used together")
     if args.control_token is not None and args.control_state is not None:
         control_state = ControlStateStore(args.control_state, list(states))
     server = BridgeHTTPServer(

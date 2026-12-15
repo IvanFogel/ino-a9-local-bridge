@@ -2,9 +2,18 @@
 
 This Home Assistant app runs the project's existing local Python bridge and
 go2rtc in one supervised image. It is for INO-A9-V2.8 / Linklemo cameras using
-the local PPRPC service on TCP 20190; it does not give cameras Internet access.
+the local PPRPC service on TCP 20190. The cameras can remain isolated from
+the Internet.
+
+**This project is no longer actively maintained.** The original cameras
+are retired. Further testing is software-only.
 
 ## Configuration
+
+Before installing, make sure you have the private `bootstrap_prefix` for the
+matching SDK build, plus each camera's LAN credentials. The app cannot obtain
+the prefix from discovery. `LLM_` identifies the factory Wi-Fi network and
+should not be assumed to be a credential. Replace all three placeholders below.
 
 Add one item to `cameras` for every camera. `name` is a stable ID used in URLs
 and must be unique and match `A-Z`, `a-z`, `0-9`, `_`, or `-`. The app refuses
@@ -17,13 +26,15 @@ cameras:
   - name: front_door
     host: 192.0.2.10
     port: 20190
-    bootstrap_prefix: LLM_
-    user: local-user
-    lan_password: replace-this-private-value
+    bootstrap_prefix: replace-with-private-value
+    user: replace-with-private-value
+    lan_password: replace-with-private-value
 ```
 
-The Supervisor UI treats the three credential fields as passwords. Do not put
-this configuration, generated files, or app logs in source control.
+The Supervisor UI treats the three credential fields as passwords. Startup
+stops if any of them are blank or still contain an example placeholder.
+Keep this configuration, generated files and logs out of public issues and
+source control.
 
 ## Runtime and streams
 
@@ -62,7 +73,7 @@ fallback for a genuinely stalled session.
 
 `GET /health` is an unauthenticated health check. Every `/api/v1/...` request
 requires `Authorization: Bearer <control_token>` and returns JSON only. The
-The integration uses `GET /api/v1/cameras`, `GET /api/v1/cameras/<id>`,
+integration uses `GET /api/v1/cameras`, `GET /api/v1/cameras/<id>`,
 `PUT /api/v1/cameras/<id>/controls/<control>`, and
 `POST /api/v1/cameras/<id>/reboot`.
 
