@@ -36,6 +36,7 @@ AES_256_CBC = 3
 RPC_REQUEST = 0
 RPC_RESPONSE = 1
 MJPEG_FORMAT = 4
+VIDEO_FORMAT_NAMES = {1: "H.264", 2: "H.265", 3: "MPEG", MJPEG_FORMAT: "MJPEG"}
 G711_ALAW_FORMAT = 21
 G711_ALAW_SAMPLE_RATE = 8000
 G711_ALAW_TRANSPORT_PREFIX = b"\x01\x00"
@@ -351,6 +352,7 @@ class CameraClient:
         frame_deadline = activity_deadline
         next_heartbeat = time.monotonic() + HEARTBEAT_INTERVAL_SECONDS
         latest_av_sequence: int | None = None
+        last_video_format: int | None = None
         try:
             while self._socket is not None:
                 now = time.monotonic()
@@ -378,6 +380,8 @@ class CameraClient:
                             continue
                         self._handle_rpc_request(packet)
                     elif isinstance(packet, AVPacket):
+                        if packet.media_format in VIDEO_FORMAT_NAMES:
+                            last_video_format = packet.media_format
                         if latest_av_sequence is None or packet.sequence > latest_av_sequence:
                             latest_av_sequence = packet.sequence
                         if audio_callback is not None:
@@ -389,6 +393,12 @@ class CameraClient:
                             frame_deadline = time.monotonic() + self.frame_timeout
                             yield frame
                 now = time.monotonic()
+                if now >= frame_deadline and last_video_format not in (None, MJPEG_FORMAT):
+                    codec = VIDEO_FORMAT_NAMES[last_video_format]
+                    raise TimeoutError(
+                        f"camera stream produced no complete frame for {self.frame_timeout:g} "
+                        f"seconds (last video format was {codec}, bridge requires MJPEG)"
+                    )
                 if now >= activity_deadline:
                     raise TimeoutError(
                         f"camera stream produced no activity for "

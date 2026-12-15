@@ -21,7 +21,7 @@ def _camera(name: str = "front_door") -> dict[str, object]:
         "name": name,
         "host": "192.0.2.10",
         "port": 20190,
-        "bootstrap_prefix": "LLM_",
+        "bootstrap_prefix": "test-sdk-prefix",
         "user": "local-user",
         "lan_password": "private-password",
     }
@@ -73,8 +73,13 @@ def test_prepare_runtime_rejects_duplicate_or_empty_camera_configuration(tmp_pat
         ({"name": "front/door"}, "invalid camera name"),
         ({"host": ""}, "field 'host'"),
         ({"bootstrap_prefix": ""}, "field 'bootstrap_prefix'"),
+        ({"bootstrap_prefix": "   "}, "matching SDK"),
+        ({"bootstrap_prefix": "replace-with-private-value"}, "matching SDK"),
         ({"user": ""}, "field 'user'"),
+        ({"user": "replace-with-private-value"}, "field 'user'"),
         ({"lan_password": ""}, "field 'lan_password'"),
+        ({"lan_password": "replace-with-private-value"}, "field 'lan_password'"),
+        ({"lan_password": "replace-this-private-value"}, "field 'lan_password'"),
         ({"port": 0}, "camera port"),
         ({"port": 65536}, "camera port"),
         ({"port": "20190"}, "camera port"),
@@ -89,6 +94,22 @@ def test_prepare_runtime_rejects_unsafe_or_incomplete_camera_fields(
 
     with pytest.raises(ValueError, match=message):
         prepare_runtime(options_path, tmp_path / "data")
+    assert not (tmp_path / "data").exists()
+
+
+def test_missing_bootstrap_prefix_explains_prerequisite_without_private_values(
+    tmp_path: Path,
+) -> None:
+    camera = _camera()
+    del camera["bootstrap_prefix"]
+    options_path = _write_options(tmp_path, _options(cameras=[camera]))
+
+    with pytest.raises(ValueError, match="bootstrap_prefix.*matching SDK") as exc:
+        prepare_runtime(options_path, tmp_path / "data")
+
+    assert "private-password" not in str(exc.value)
+    assert "local-user" not in str(exc.value)
+    assert not (tmp_path / "data").exists()
 
 
 def test_prepare_runtime_applies_log_level_to_go2rtc(tmp_path: Path) -> None:

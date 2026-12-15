@@ -1,7 +1,8 @@
 # PPRPC protocol notes
 
 These notes combine packet inspection, app/native-library analysis, and the
-archived public PPRPC implementation. The bridge path is live-validated.
+archived public PPRPC implementation. Hardware validation covered the
+`INO-A9-V2.8` cameras before they were retired.
 
 ## Transport and fixed header
 
@@ -9,6 +10,8 @@ The camera listens on TCP port `20190`. PPRPC-over-TCP packets begin with one
 byte containing a four-bit message type and four-bit flag, followed by a
 protobuf-style unsigned varint containing the remaining packet length.
 PPRPC-over-UDP prepends the two bytes `51 70` (ASCII `Qp`).
+The parser recognizes that header. The live client opens TCP connections
+only and has no KCP implementation.
 
 Known types:
 
@@ -88,6 +91,11 @@ After the fixed header:
 
 Known format values include H.264 `1`, H.265 `2`, MPEG `3`, MJPEG `4`, G.711A
 `21`, G.711U variants `31`/`41`, Opus `51`, and AAC `101`.
+
+The bridge accepts MJPEG video and G.711 A-law audio from the camera.
+The tests for encryption type 3 cover MJPEG video. H.264 with the same type remains
+unverified. The [RTSP example](../go2rtc.example.yaml) uses FFmpeg to
+produce H.264 from the MJPEG stream.
 
 ### Live-validated microphone stream
 

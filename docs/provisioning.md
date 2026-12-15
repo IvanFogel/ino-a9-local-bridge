@@ -1,15 +1,25 @@
 # Provisioning additional cameras
 
-This is the repeatable, local-only procedure validated on three cameras marked
-`INO-A9-V2.8`. It avoids Linklemo account login and blocks the app and cameras
-from Internet access. Keep all device identifiers, local salts, Wi-Fi keys, and
-completed bridge configuration outside the repository.
+This procedure was validated on three cameras marked `INO-A9-V2.8` before
+they were retired. It avoids Linklemo account login and blocks the app and
+cameras from Internet access. See the [compatibility table](../README.md#before-you-start)
+for other models.
 
 The procedure is intentionally split into preparation, one-time provisioning,
 and verification. Do not send Wi-Fi credentials until the DHCP reservation and
 firewall policy are ready.
 
 ## What you need
+
+**Check the SDK prerequisite first.** The bridge requires a private
+`bootstrap_prefix` for the matching SDK build. The project provides no
+supported way to obtain it. Discovery of the DID and LSign alone is
+insufficient. The `LLM_` Wi-Fi name prefix does not establish a value for
+this field. If you lack the SDK value, stop here. Repeating provisioning
+or resetting a working camera will not supply it.
+
+Keep all device identifiers, credentials and completed configurations private.
+Android is used only for the one-time setup on the tested model.
 
 - A disposable Linux setup computer with Ethernet for administration and Wi-Fi
   for the camera setup access point.
@@ -18,7 +28,6 @@ firewall policy are ready.
 - Frida attached locally to that isolated app process.
 - A default-deny IoT VLAN, or an equivalent firewall rule that blocks every
   address a newly joined camera might receive.
-- A private copy of the matching SDK bootstrap prefix for the bridge.
 
 The tested camera setup network uses `192.168.9.0/24`; the camera listens at
 `192.168.9.252:20190`. Its factory access-point name begins with `LLM_`. Some

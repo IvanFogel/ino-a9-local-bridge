@@ -9,7 +9,7 @@ import json
 import time
 
 from wificam_bridge.bridge import CameraSettings, load_config
-from wificam_bridge.camera import CameraClient, decrypt_rpc_payload
+from wificam_bridge.camera import VIDEO_FORMAT_NAMES, CameraClient, decrypt_rpc_payload
 from wificam_bridge.pprpc import AVPacket, RPCPacket, decode_varint
 
 
@@ -17,10 +17,7 @@ AUDIO_START_COMMAND = 2614
 
 
 FORMAT_NAMES = {
-    1: "H.264",
-    2: "H.265",
-    3: "MPEG",
-    4: "MJPEG",
+    **VIDEO_FORMAT_NAMES,
     21: "G.711 A-law",
     31: "G.711 u-law",
     41: "G.711 u-law (variant)",
